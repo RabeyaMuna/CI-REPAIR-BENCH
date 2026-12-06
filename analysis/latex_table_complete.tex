@@ -1,0 +1,72 @@
+\begin{table}[H]
+\caption{
+Results of the reference CI repair framework on \benchmark.
+\#Occur.\ denotes the number of failure-type occurrences (one instance may contribute multiple labels).
+\textbf{Agent} and \textbf{Retrieval} denote two CI log analysis strategies.
+}
+\label{tab:ci_failure_by_model_two_strategies}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.1}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l c cc cc cc cc}
+\toprule
+\multirow{2}{*}{\textbf{CI Failure Type}} &
+\multirow{2}{*}{\textbf{\#Occur.}} &
+\multicolumn{2}{c}{\textbf{GPT-5-mini}} &
+\multicolumn{2}{c}{\textbf{DeepSeek-Coder}} &
+\multicolumn{2}{c}{\textbf{DeepSeek-Chat}} &
+\multicolumn{2}{c}{\textbf{GPT-4o-mini}} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+& & \textbf{Agent} & \textbf{Retrieval}
+  & \textbf{Agent} & \textbf{Retrieval}
+  & \textbf{Agent} & \textbf{Retrieval}
+  & \textbf{Agent} & \textbf{Retrieval} \\
+\midrule
+\multicolumn{10}{c}{\textbf{(a) Failure-type-level CI Repair}} \\
+\midrule
+Test Failure         & 290 & 24 & 23 & 23 & 17 & 21 & 13 &  3 &  0 \\
+Code Linting         & 235 & 43 & 36 & 53 & 28 & 39 & 29 & 25 &  8 \\
+Runtime Error        & 185 &  9 & 17 & 17 & 15 & 12 & 13 &  2 &  0 \\
+Type Checking        & 183 & 18 & 19 & 31 & 10 & 15 & 14 & 19 &  1 \\
+Dependency Issues    & 182 &  3 & 15 & 13 &  9 &  7 & 12 &  2 &  0 \\
+Code Formatting      & 173 & 38 & 15 & 34 & 17 & 31 & 19 & 14 &  6 \\
+Assertion Error      & 127 &  9 &  4 &  6 &  2 &  7 &  2 &  0 &  0 \\
+Configuration Error  &  58 &  3 &  1 &  0 &  0 &  0 &  0 &  0 &  0 \\
+Pkg. Install Error   &  37 &  0 &  0 &  1 &  0 &  1 &  0 &  0 &  0 \\
+Doc/Docstring        &  35 &  0 &  0 &  0 &  0 &  0 &  0 &  0 &  0 \\
+Environment Error    &  24 &  1 &  1 &  1 &  1 &  1 &  0 &  0 &  0 \\
+Syntax Error         &   8 &  0 &  0 &  2 &  0 &  2 &  0 &  0 &  0 \\
+\midrule
+\textbf{Total} & \textbf{1537} & 148 & 131 & 181 & 99 & 136 & 102 & 65 & 15 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+========================================================================================================================
+PLAIN TEXT VERSION
+========================================================================================================================
+
+Failure Type                #Occ | GPT-5-mini  | DeepSeek-C  | DeepSeek-Ch | GPT-4o-mini
+                                 | Agt  Ret   | Agt  Ret   | Agt  Ret   | Agt  Ret
+------------------------------------------------------------------------------------------------------------------------
+Test Failure                 290 |  24   23  |  23   17  |  21   13  |   3    0  |
+Code Linting                 235 |  43   36  |  53   28  |  39   29  |  25    8  |
+Runtime Error                185 |   9   17  |  17   15  |  12   13  |   2    0  |
+Type Checking                183 |  18   19  |  31   10  |  15   14  |  19    1  |
+Dependency Issues            182 |   3   15  |  13    9  |   7   12  |   2    0  |
+Code Formatting              173 |  38   15  |  34   17  |  31   19  |  14    6  |
+Assertion Error              127 |   9    4  |   6    2  |   7    2  |   0    0  |
+Configuration Error           58 |   3    1  |   0    0  |   0    0  |   0    0  |
+Pkg. Install Error            37 |   0    0  |   1    0  |   1    0  |   0    0  |
+Doc/Docstring                 35 |   0    0  |   0    0  |   0    0  |   0    0  |
+Environment Error             24 |   1    1  |   1    1  |   1    0  |   0    0  |
+Syntax Error                   8 |   0    0  |   2    0  |   2    0  |   0    0  |
+------------------------------------------------------------------------------------------------------------------------
+TOTAL                       1537 | 148  131  | 181   99  | 136  102  |  65   15  |
+
+========================================================================================================================
+NOTE: GPT-5-mini Retrieval column will be 0 (data not available yet)
+========================================================================================================================

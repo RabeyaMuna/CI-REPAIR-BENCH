@@ -377,24 +377,35 @@ class FaultLocalization:
         if not candidates:
             return []
 
-        # Estimate tokens and create batches
-        # Reserve tokens for: prompt template (~3000) + failed_jobs + response (~500) + safety margin
+        # Estimate tokens and create batches based on model limits
         max_tokens = get_prompt_token_budget(self.model_name or "gpt-4")
         prompt_overhead = 3500 + estimate_tokens(failed_jobs_text)
 
-        # Use only 40% of remaining tokens for conservative batching (reduced from 60% to avoid context limit)
+        # Available tokens for file content
         available_for_files = max_tokens - prompt_overhead
-        available_tokens = int(available_for_files * 0.4)
+
+        # Conservative batching: use 50% of available for batch
+        available_tokens = int(available_for_files * 0.5)
+
+        # Max tokens per file chunk: 25% of available (more conservative)
+        max_file_tokens = int(available_for_files * 0.25)
+
+        # Absolute maximum: skip files > 300K tokens (too large to analyze)
+        ABSOLUTE_MAX_FILE_SIZE = 300_000
+
+        print(f"[Selector] Token limits: batch={available_tokens:,}, chunk={max_file_tokens:,}, max_file={ABSOLUTE_MAX_FILE_SIZE:,}")
 
         batches = []
         current_batch = []
         current_batch_tokens = 0
 
-        # Max tokens for a single file chunk (40% of available, reduced from 50%)
-        max_file_tokens = int(available_tokens * 0.4)
-
         for candidate in candidates:
             file_tokens = estimate_tokens(candidate["file_path"] + candidate["diff"])
+
+            # Skip files that are impossibly large (> 300K tokens)
+            if file_tokens > ABSOLUTE_MAX_FILE_SIZE:
+                print(f"[Selector] Skipping HUGE file ({file_tokens:,} tokens, exceeds {ABSOLUTE_MAX_FILE_SIZE:,}): {candidate['file_path']}")
+                continue
 
             # If file is too large, split into chunks
             if file_tokens > max_file_tokens:
@@ -404,8 +415,8 @@ class FaultLocalization:
                 diff_lines = candidate["diff"].splitlines(keepends=True)
                 total_lines = len(diff_lines)
 
-                # Calculate chunks needed
-                num_chunks = (file_tokens // max_file_tokens) + 1
+                # Calculate chunks needed - add 20% safety margin
+                num_chunks = int((file_tokens / max_file_tokens) * 1.2) + 1
                 lines_per_chunk = max(50, total_lines // num_chunks)
 
                 chunk_num = 1
@@ -418,6 +429,12 @@ class FaultLocalization:
                         "diff": chunk_diff
                     }
                     chunk_tokens = estimate_tokens(chunk_candidate["file_path"] + chunk_candidate["diff"])
+
+                    # Skip chunk if still too large (safety check)
+                    if chunk_tokens > max_file_tokens:
+                        print(f"[Selector] Skipping chunk {chunk_num} ({chunk_tokens:,} tokens, still too large)")
+                        chunk_num += 1
+                        continue
 
                     # Add chunk to batch or start new batch
                     if current_batch and (current_batch_tokens + chunk_tokens > available_tokens):

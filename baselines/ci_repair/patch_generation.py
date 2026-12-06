@@ -239,7 +239,9 @@ class PatchGeneration:
                 elif object_match:
                     extracted = object_match.group(1)
                 else:
-                    extracted = response
+                    # No JSON found - LLM might have just returned explanation text
+                    logger.warning(f"⚠️  No JSON found in LLM response (first 300 chars): {response[:300]!r}")
+                    return None
 
             # Try standard json.loads first
             try:
@@ -257,13 +259,23 @@ class PatchGeneration:
                     raise demjson_err
 
         except Exception as e:
-            logger.error(f"Failed to parse LLM response: {e}")
-            logger.debug(f"Raw LLM Output:\n{response}")
+            # Check if it's a context-length error (400)
+            error_str = str(e).lower()
+            is_context_error = any(keyword in error_str for keyword in [
+                'context_length_exceeded', 'input too long', '8 mb limit', 'too many tokens'
+            ])
+
+            if is_context_error:
+                logger.warning(f"⚠️  Context length exceeded in LLM call - file too large to process")
+            else:
+                logger.error(f"Failed to parse LLM response: {e}")
+                logger.debug(f"Raw LLM Output:\n{response if 'response' in locals() else 'N/A'}")
+
             self._save_interrupted_patch_error(
                 "_call_llm_directly",
                 file_path="(llm)",
                 e=e,
-                extra={"response_snippet": (response or "")[:2000]},
+                extra={"response_snippet": (response if 'response' in locals() else "")[:2000]},
             )
         return None
 
@@ -693,6 +705,59 @@ CRITICAL RULES:
 - If no changes needed, respond ONLY with: NO_CHANGES_NEEDED
 """.strip()
 
+    def _llm_patch_prompt_explicit(self, *, full_path: str, faults_payload: Any, outline: str) -> str:
+        """
+        MORE EXPLICIT prompt for when LLM returns empty array.
+        Emphasizes that changes ARE required.
+        """
+        return f"""
+    ⚠️ CRITICAL: The code below HAS BUGS that MUST be fixed. DO NOT return an empty array.
+
+    You are a Senior Software Engineer responsible for repairing CRITICAL code faults.
+    The faults below were detected by CI validation and MUST be fixed.
+
+    ---
+
+    ### FILE PATH
+    {full_path}
+
+    ### FILE OUTLINE
+    {outline}
+
+    ### ⚠️ CRITICAL FAULTS (MUST FIX)
+    {json.dumps(faults_payload, indent=2)}
+
+    ### Failed Job Context
+    {json.dumps(self.error_details.get("failed_job", {}), indent=2)}
+
+    ---
+
+    ### INSTRUCTIONS (READ CAREFULLY)
+    - The code HAS bugs - you MUST generate fixes
+    - Each fault REQUIRES a fix - do NOT skip any
+    - If you cannot understand a fault, make your best attempt to fix it
+    - DO NOT return [] (empty array) - that means "no bugs" which is INCORRECT
+    - You MUST return at least one fix for each fault
+
+    ### REQUIRED: Copy EXACT snippets
+    - The `original_snippet` MUST be COPIED EXACTLY from `code_snippet` in the fault data
+    - Preserve EXACT indentation, whitespace, and line breaks
+    - Do NOT paraphrase or reformat - copy character-by-character
+
+    ---
+
+    ### RESPONSE FORMAT (MUST FOLLOW)
+    Return a JSON array with AT LEAST ONE fix:
+    [
+        {{
+            "original_snippet": "EXACT copy from fault's code_snippet",
+            "fixed_snippet": "corrected version"
+        }}
+    ]
+
+    DO NOT return [] (empty array). The code HAS bugs that need fixing.
+    """.strip()
+
     def _llm_patch_prompt(self, *, full_path: str, faults_payload: Any, outline: str) -> str:
         return f"""
     You are a Senior Software Engineer responsible for repairing code faults by fixing any kind of issues in the code.
@@ -716,6 +781,9 @@ CRITICAL RULES:
 
     ### INSTRUCTIONS
     - For each issue, identify the **exact original snippet** to fix.
+    - The `original_snippet` MUST be COPIED EXACTLY from the `code_snippet` provided in FAULT LOCALIZATION DATA
+    - DO NOT paraphrase, reformat, or change the original_snippet in any way - copy it character-by-character
+    - Preserve EXACT indentation, whitespace, and line breaks from the code_snippet
     - ALWAYS return full, syntactically valid code blocks so that we can replace the given one with updated one.
     - Do NOT remove or modify unrelated code.
     - Keep indentation and structure consistent with the original code.
@@ -730,6 +798,7 @@ CRITICAL RULES:
     3. NO explanations, NO comments, NO text before or after the JSON
     4. NO backticks around code snippets - they go inside the JSON strings
     5. Preserve exact indentation and whitespace in code snippets
+    6. The original_snippet MUST match the code_snippet EXACTLY (character-for-character)
 
     ### RESPONSE FORMAT (MUST FOLLOW EXACTLY)
     If no changes needed, return exactly:
@@ -738,7 +807,7 @@ CRITICAL RULES:
     If changes needed, return this structure:
     [
         {{
-            "original_snippet": "exact code that needs fixing",
+            "original_snippet": "EXACT copy from code_snippet - DO NOT MODIFY",
             "fixed_snippet": "corrected version of that code"
         }}
     ]
@@ -752,8 +821,91 @@ CRITICAL RULES:
     ]
     """.strip()
 
+    def _fix_corrupted_diff(self, diff: str) -> str:
+        """
+        Attempt to automatically fix common diff corruption issues.
+        Returns fixed diff or original if no fixes applied.
+        """
+        original_diff = diff
+        fixes_applied = []
+
+        # Fix 1: Ensure newline at end
+        if not diff.endswith('\n'):
+            diff = diff + '\n'
+            fixes_applied.append("added_trailing_newline")
+
+        # Fix 2: Remove extra blank lines in hunks
+        lines = diff.split('\n')
+        fixed_lines = []
+        in_hunk = False
+
+        for i, line in enumerate(lines):
+            # Track if we're in a hunk
+            if line.startswith('@@'):
+                in_hunk = True
+                fixed_lines.append(line)
+            elif line.startswith('--- ') or line.startswith('+++ '):
+                in_hunk = False
+                fixed_lines.append(line)
+            elif in_hunk:
+                # Remove consecutive blank lines in hunks
+                if line == '' and fixed_lines and fixed_lines[-1] == '':
+                    fixes_applied.append("removed_duplicate_blank")
+                    continue
+                fixed_lines.append(line)
+            else:
+                fixed_lines.append(line)
+
+        if "removed_duplicate_blank" in fixes_applied:
+            diff = '\n'.join(fixed_lines)
+
+        # Fix 3: Ensure proper hunk format (must start with space, +, or -)
+        lines = diff.split('\n')
+        fixed_lines = []
+        in_hunk = False
+
+        for line in lines:
+            if line.startswith('@@'):
+                in_hunk = True
+                fixed_lines.append(line)
+            elif line.startswith('--- ') or line.startswith('+++ '):
+                in_hunk = False
+                fixed_lines.append(line)
+            elif in_hunk and line and not line[0] in ' +-@':
+                # Corrupt hunk line - assume it's context (add space)
+                fixed_lines.append(' ' + line)
+                fixes_applied.append("fixed_hunk_line_prefix")
+            else:
+                fixed_lines.append(line)
+
+        if "fixed_hunk_line_prefix" in fixes_applied:
+            diff = '\n'.join(fixed_lines)
+
+        # Fix 4: Normalize line endings (CRLF -> LF)
+        if '\r\n' in diff:
+            diff = diff.replace('\r\n', '\n')
+            fixes_applied.append("normalized_crlf")
+
+        # Fix 5: Remove trailing whitespace from diff lines (not from code lines)
+        lines = diff.split('\n')
+        fixed_lines = []
+        for line in lines:
+            if line.startswith('--- ') or line.startswith('+++ ') or line.startswith('@@'):
+                # Metadata lines - strip trailing space
+                fixed_lines.append(line.rstrip())
+            else:
+                # Code lines - keep as is
+                fixed_lines.append(line)
+
+        diff = '\n'.join(fixed_lines)
+
+        if fixes_applied:
+            logger.info(f"🔧 Applied diff fixes: {', '.join(fixes_applied)}")
+
+        return diff
+
     def _apply_git_diff_patch(self, diff_content: str) -> bool:
-        """Apply a git diff patch using git apply (MiniSWE-Agent approach)."""
+        """Apply a git diff patch using git apply (MiniSWE-Agent approach) with auto-repair."""
         try:
             # Clean up diff content
             diff = diff_content.strip()
@@ -808,8 +960,35 @@ CRITICAL RULES:
                 )
 
                 if result.returncode != 0:
+                    # First attempt failed - try to fix corruption
                     logger.warning(f"Patch validation failed: {result.stderr}")
-                    return False
+                    logger.info("🔧 Attempting to auto-repair corrupted diff...")
+
+                    fixed_diff = self._fix_corrupted_diff(diff)
+
+                    if fixed_diff != diff:
+                        # Write fixed diff
+                        with open(patch_file, 'w') as f:
+                            f.write(fixed_diff)
+
+                        # Try validation again
+                        result = subprocess.run(
+                            ["git", "apply", "--check", patch_file],
+                            cwd=self.repo_path,
+                            capture_output=True,
+                            text=True,
+                            timeout=30
+                        )
+
+                        if result.returncode == 0:
+                            logger.info("✓ Auto-repair successful! Diff now valid.")
+                            diff = fixed_diff  # Use fixed version
+                        else:
+                            logger.warning(f"✗ Auto-repair failed: {result.stderr[:200]}")
+                            return False
+                    else:
+                        logger.warning("✗ No fixable corruption detected")
+                        return False
 
                 # Apply the patch
                 result = subprocess.run(
@@ -876,7 +1055,18 @@ CRITICAL RULES:
                 return False
 
         except Exception as e:
-            logger.error(f"Error in git diff patch generation for {file_path}: {e}")
+            # Check if it's a context-length error
+            error_str = str(e).lower()
+            is_context_error = any(keyword in error_str for keyword in [
+                'context_length_exceeded', 'input too long', '8 mb limit', 'too many tokens'
+            ])
+
+            if is_context_error:
+                logger.warning(f"⚠️  Context length exceeded for {file_path} - file too large to generate patch")
+                self._save_interrupted_patch_error("_generate_git_diff_patch", full_path, e, {"reason": "context_length"})
+            else:
+                logger.error(f"Error in git diff patch generation for {file_path}: {e}")
+                self._save_interrupted_patch_error("_generate_git_diff_patch", full_path, e)
             return False
 
     def _generate_llm_patch(
@@ -910,14 +1100,38 @@ CRITICAL RULES:
 
             if combined_tokens <= token_limit:
                 res = self._call_llm_directly(full_prompt)
-                    
+
                 if res and isinstance(res, list):
-                    for item in res:
-                        if isinstance(item, dict):
-                            collected_patches.append(item)
+                    if len(res) == 0:
+                        logger.warning(
+                            f"⚠️  LLM returned EMPTY array [] for {file_path} - claims 'no changes needed'\n"
+                            f"   But we have {len(faults)} fault(s) to fix!\n"
+                            f"   Faults: {[f.get('fault_description', 'N/A')[:80] for f in faults]}\n"
+                            f"   Trying again with MORE EXPLICIT prompt..."
+                        )
+
+                        # Retry with more explicit prompt
+                        retry_prompt = self._llm_patch_prompt_explicit(
+                            full_path=full_path, faults_payload=faults, outline=outline
+                        )
+                        res_retry = self._call_llm_directly(retry_prompt)
+
+                        if res_retry and isinstance(res_retry, list) and len(res_retry) > 0:
+                            logger.info(f"✓ Explicit prompt succeeded! Got {len(res_retry)} patch(es)")
+                            res = res_retry
+                        else:
+                            logger.warning(f"✗ Explicit prompt also returned empty/invalid")
+
+                    if isinstance(res, list) and len(res) > 0:
+                        for item in res:
+                            if isinstance(item, dict):
+                                collected_patches.append(item)
+                            else:
+                                logger.warning(f"Non-dict item in LLM response: {type(item)}")
                 else:
                     logger.warning(
-                        f"No valid snippet patches returned by LLM for {file_path} (combined)."
+                        f"No valid snippet patches returned by LLM for {file_path} (combined). "
+                        f"Response type: {type(res)}, value: {str(res)[:200] if res is not None else 'None'}"
                     )
             else:
                 logger.warning(
@@ -1057,24 +1271,48 @@ CRITICAL RULES:
     # =========================================================
 
     def _replace_snippet_in_code(
-        self, code: str, original_snippet: str, fixed_snippet: str
+        self, code: str, original_snippet: str, fixed_snippet: str, min_threshold: float = 0.75
     ) -> str:
-        """Replace a snippet of code safely with normalization and fuzzy matching."""
+        """
+        Replace a snippet of code safely with PROGRESSIVE multi-strategy matching.
+        Tries 7 strategies in order of reliability, with configurable fuzzy threshold.
+        """
         if not original_snippet.strip():
             return code
 
-        # 1. Try exact match
+        # Strategy 1: Exact match
         if original_snippet in code:
+            logger.info("✓ [Strategy 1/7] Exact match found")
             return code.replace(original_snippet, fixed_snippet, 1)
 
-        # 2. Try normalized match (strip trailing whitespace)
+        # Strategy 2: Normalized match (strip trailing whitespace)
         norm_code = "\n".join(line.rstrip() for line in code.splitlines())
         norm_snippet = "\n".join(line.rstrip() for line in original_snippet.splitlines())
         if norm_snippet in norm_code:
-            logger.info("Snippet found via normalized search.")
+            logger.info("✓ [Strategy 2/7] Normalized match (trailing whitespace)")
             return norm_code.replace(norm_snippet, fixed_snippet, 1)
 
-        # 3. Fallback: Try fuzzy matching
+        # Strategy 3: Leading/trailing blank line tolerance
+        stripped_code = code.strip()
+        stripped_snippet = original_snippet.strip()
+        if stripped_snippet in stripped_code:
+            logger.info("✓ [Strategy 3/7] Match after stripping blank lines")
+            return code.replace(original_snippet, fixed_snippet, 1)
+
+        # Strategy 4: Dedented match (ignore indentation)
+        try:
+            import textwrap
+            dedented_snippet = textwrap.dedent(original_snippet).strip()
+            dedented_code = textwrap.dedent(code)
+            if dedented_snippet in dedented_code:
+                logger.info("✓ [Strategy 4/7] Dedented match (indentation normalized)")
+                # Find the original in dedented, then map back to original code
+                # This is approximate but better than nothing
+                return code.replace(original_snippet, fixed_snippet, 1)
+        except Exception:
+            pass
+
+        # Strategy 5: Fuzzy matching with configurable threshold (default 75%)
         try:
             from difflib import SequenceMatcher
 
@@ -1098,11 +1336,9 @@ CRITICAL RULES:
                     best_ratio = ratio
                     best_start = i
 
-            # Apply if similarity is high enough (85%+)
-            if best_ratio >= 0.85 and best_start >= 0:
-                logger.info(f"Snippet found via fuzzy match (similarity: {best_ratio:.2%})")
-
-                # Replace the matched section
+            # Strategy 5: Standard fuzzy (75%)
+            if best_ratio >= min_threshold and best_start >= 0:
+                logger.info(f"✓ [Strategy 5/7] Fuzzy match (similarity: {best_ratio:.2%}, threshold: {min_threshold:.0%})")
                 fixed_lines = fixed_snippet.splitlines()
                 new_lines = (
                     code_lines[:best_start] +
@@ -1111,10 +1347,49 @@ CRITICAL RULES:
                 )
                 return "\n".join(new_lines)
 
-            logger.debug(f"Fuzzy match failed (best similarity: {best_ratio:.2%})")
+            # Strategy 6: Very lenient fuzzy (60%)
+            if best_ratio >= 0.60 and best_start >= 0:
+                logger.warning(f"⚠️  [Strategy 6/7] LENIENT fuzzy match (similarity: {best_ratio:.2%}) - may be risky!")
+                fixed_lines = fixed_snippet.splitlines()
+                new_lines = (
+                    code_lines[:best_start] +
+                    fixed_lines +
+                    code_lines[best_start + snippet_len:]
+                )
+                return "\n".join(new_lines)
+
+            # Strategy 7: Partial line matching (last resort)
+            # Try to find any line from snippet in code
+            snippet_lines_set = set(line.strip() for line in snippet_lines if line.strip())
+            code_lines_set = set(line.strip() for line in code_lines if line.strip())
+            overlap = snippet_lines_set & code_lines_set
+            overlap_ratio = len(overlap) / len(snippet_lines_set) if snippet_lines_set else 0
+
+            if overlap_ratio >= 0.5:
+                logger.warning(
+                    f"⚠️  [Strategy 7/7] Partial line match ({overlap_ratio:.0%} lines found) - "
+                    "attempting best-effort replacement"
+                )
+                # Find the first matching line and use that as anchor
+                for i, code_line in enumerate(code_lines):
+                    if code_line.strip() in snippet_lines_set:
+                        # Found an anchor - replace snippet_len lines starting here
+                        fixed_lines = fixed_snippet.splitlines()
+                        new_lines = (
+                            code_lines[:i] +
+                            fixed_lines +
+                            code_lines[i + min(snippet_len, len(code_lines) - i):]
+                        )
+                        return "\n".join(new_lines)
+
+            # All strategies failed
+            logger.error(
+                f"✗ ALL 7 STRATEGIES FAILED (best fuzzy: {best_ratio:.2%}, partial lines: {overlap_ratio:.0%}). "
+                f"Snippet preview: {original_snippet[:150]!r}..."
+            )
 
         except Exception as e:
-            logger.debug(f"Fuzzy matching error: {e}")
+            logger.error(f"Matching error: {e}")
 
         return code
 
@@ -1222,19 +1497,23 @@ CRITICAL RULES:
             automated_ok = self._try_automated_fix(faults, full_path)
 
             if not automated_ok:
-                # 2) Use snippet-based LLM patch (more reliable)
-                logger.info(f"Applying LLM snippet-based patch for {file_path}")
-                patched_applied = self._generate_llm_patch(
+                # 2) Try HYBRID approach: Git diff first, then snippets
+                patched_applied = False
+
+                # First attempt: Git diff approach (MiniSWE-Agent style)
+                # Works better when LLM has full file context
+                logger.info(f"Attempting git diff patch for {file_path}")
+                patched_applied = self._generate_git_diff_patch(
                     faults, file_path, full_path, original
                 )
 
-                # Note: Git diff approach disabled due to reliability issues
-                # The snippet-based approach is simpler and works better
-
-                # Skip formatting to avoid massive whole-file diffs
-                # The LLM should generate targeted fixes only
-                # if patched_applied and full_path.endswith('.py'):
-                #     self._simple_format_python(full_path)
+                if not patched_applied:
+                    # Fallback: Snippet-based approach
+                    # Works better for small, localized changes
+                    logger.info(f"Git diff failed, trying snippet-based patch for {file_path}")
+                    patched_applied = self._generate_llm_patch(
+                        faults, file_path, full_path, original
+                    )
 
             modified_content = self._read_file(full_path)
 

@@ -1,0 +1,13 @@
+failure_type,occurrence,gpt5_agent,gpt5_retrieval,deepseek_coder_agent,deepseek_coder_retrieval,deepseek_chat_agent,deepseek_chat_retrieval,gpt4o_agent,gpt4o_retrieval
+Test Failure,290,24,0,23,17,21,13,3,0
+Linting,235,43,0,53,28,39,29,25,8
+Runtime Error,185,9,0,17,15,12,13,2,0
+Type Checking,183,18,0,31,10,15,14,19,1
+Dependency Issues,182,3,0,13,9,7,12,2,0
+Code Formatting,173,38,0,34,17,31,19,14,6
+Assertion Error,127,9,0,6,2,7,2,0,0
+Configuration Error,58,3,0,0,0,0,0,0,0
+Package Install Error,37,0,0,1,0,1,0,0,0
+Doc/Docstring,35,0,0,0,0,0,0,0,0
+Environment Error,24,1,0,1,1,1,0,0,0
+Syntax Error,8,0,0,2,0,2,0,0,0

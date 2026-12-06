@@ -165,47 +165,50 @@ def forked_repo_list(repos: list[str], path: Path) -> None:
 
 # ================= Enable repository Actions ================= #
 
-def enable_actions_for_repo(owner: str, repo: str) -> None:
+def enable_actions_for_repo(owner: str, repo: str) -> bool:
     """
     Ensure GitHub Actions is enabled at repository scope.
-    Safe to call repeatedly; if already enabled, it just prints and returns.
+    Safe to call repeatedly. Returns True only if Actions is verified enabled.
     """
-    # 1) Check / set Actions permissions
     perm_url = f"{API_BASE}/repos/{owner}/{repo}/actions/permissions"
+
+    # 1) Check the current state.
     resp = requests.get(perm_url, headers=HEADERS)
-
-    if resp.status_code == 404:
-        print(f"[WARN] Cannot manage Actions for {owner}/{repo} (404).")
-        return
-    if resp.status_code == 403:
-        print(f"[WARN] No permission to manage Actions for {owner}/{repo} (403).")
-        return
     if resp.status_code != 200:
+        # 403 here means the token can push but is not an admin of this repo,
+        # so it can never turn Actions on no matter how often we retry.
         print(
-            f"[WARN] Unexpected status getting Actions permissions for "
-            f"{owner}/{repo}: {resp.status_code} {resp.text[:120]}"
+            f"[ERROR] Cannot read Actions settings for {owner}/{repo}: "
+            f"{resp.status_code} {resp.text[:120]}"
         )
-        return
+        return False
 
-    data = resp.json()
-    already_enabled = data.get("enabled", False)
+    if resp.json().get("enabled") is True:
+        print(f"[OK] Actions already enabled for {owner}/{repo}")
+        return True
 
-    if not already_enabled:
-        print(f"[INFO] Enabling Actions for {owner}/{repo}...")
-        payload = {
-            "enabled": True,
-            "allowed_actions": "all",   # or "local_only"/"selected" if you want
-        }
-        set_resp = requests.put(perm_url, headers=HEADERS, json=payload)
-        if set_resp.status_code not in (200, 204):
-            print(
-                f"[WARN] Failed to enable Actions for {owner}/{repo}: "
-                f"{set_resp.status_code} {set_resp.text[:120]}"
-            )
-        else:
-            print(f"[OK] Actions enabled for {owner}/{repo}")
-    else:
-        print(f"[INFO] Actions already enabled for {owner}/{repo}")
+    # 2) Disabled -> enable it.
+    print(f"[INFO] Actions disabled for {owner}/{repo} - enabling...")
+    set_resp = requests.put(
+        perm_url,
+        headers=HEADERS,
+        json={"enabled": True, "allowed_actions": "all"},
+    )
+    if set_resp.status_code not in (200, 204):
+        print(
+            f"[ERROR] Failed to enable Actions for {owner}/{repo}: "
+            f"{set_resp.status_code} {set_resp.text[:120]}"
+        )
+        return False
+
+    # 3) A successful PUT is not proof: re-read the live state before trusting it.
+    verify = requests.get(perm_url, headers=HEADERS)
+    if verify.status_code != 200 or verify.json().get("enabled") is not True:
+        print(f"[ERROR] Actions still disabled for {owner}/{repo} after enabling")
+        return False
+
+    print(f"[OK] Actions enabled for {owner}/{repo}")
+    return True
 
 # ================================================================== #
 
@@ -215,6 +218,8 @@ def main():
     forked_repo_list(repos, REPO_LIST_FILE)
 
     print(f"[INFO] Starting forking process for {len(repos)} repos...")
+
+    actions_failed = []
 
     for owner_repo in repos:
         owner, repo = owner_repo.split("/", 1)
@@ -226,7 +231,8 @@ def main():
                 f"(source: {owner_repo})"
             )
             # NEW: ensure Actions & workflows are enabled on existing fork
-            enable_actions_for_repo(USERNAME, target_repo_name)
+            if not enable_actions_for_repo(USERNAME, target_repo_name):
+                actions_failed.append(f"{USERNAME}/{target_repo_name}")
             time.sleep(REQUEST_DELAY)
             continue
 
@@ -245,7 +251,8 @@ def main():
         ):
             print(f"[OK] Fork available: https://github.com/{USERNAME}/{target_repo_name}")
             # Enable Actions at repository scope for the new fork.
-            enable_actions_for_repo(USERNAME, target_repo_name)
+            if not enable_actions_for_repo(USERNAME, target_repo_name):
+                actions_failed.append(f"{USERNAME}/{target_repo_name}")
         else:
             print(
                 f"[PENDING] Fork not visible yet: https://github.com/{USERNAME}/{target_repo_name} "
@@ -253,6 +260,12 @@ def main():
             )
 
         time.sleep(REQUEST_DELAY)
+
+    if actions_failed:
+        print(
+            f"[SUMMARY] Actions NOT enabled on {len(actions_failed)} repo(s) - "
+            f"pushes there will not trigger CI: {', '.join(actions_failed)}"
+        )
 
 
 if __name__ == "__main__":

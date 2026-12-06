@@ -2,8 +2,10 @@
 """
 Analyze which CI failure types were successfully vs unsuccessfully repaired.
 
+UPDATED: Now uses annotator_3_failure_types from the dataset (final validated labels).
+
 ALGORITHM:
-1. Load failure type classifications (from results/failure_classifications.json)
+1. Load dataset with annotator_3_failure_types (from dataset/lca_dataset_with_final_labels.parquet)
 2. Load repair results (from baselines/results/{model}/jobs_results_diff.jsonl)
 3. For each failure type:
    - Count total instances with that failure type
@@ -12,15 +14,18 @@ ALGORITHM:
    - Calculate success rate
 4. Sort by success rate to identify which failure types are hardest to fix
 5. Output statistics and save detailed results
+6. Generate comparison across multiple models
 
 This helps identify:
 - Which types of CI failures the model struggles with most
 - Patterns in unsuccessful repairs
 - Areas for model improvement
+- Comparison across different models and strategies (LLM vs BM25)
 """
 
 import json
 import os
+import pandas as pd
 from collections import defaultdict
 
 
@@ -35,48 +40,63 @@ def load_jsonl(filepath):
     return data
 
 
-def load_failure_classifications(filepath):
+def load_dataset_with_labels(dataset_path):
     """
-    Load failure type classifications.
+    Load dataset with annotator_3_failure_types (final validated labels).
+
+    Returns: DataFrame with id and annotator_3_failure_types columns
+    """
+    df = pd.read_parquet(dataset_path)
+    print(f"✓ Loaded dataset: {len(df)} instances")
+
+    # Check for labels
+    labeled = df['annotator_3_failure_types'].notna().sum()
+    print(f"✓ Instances with labels: {labeled}/{len(df)} ({100*labeled/len(df):.1f}%)")
+
+    return df
+
+
+def extract_failure_types_from_dataset(df):
+    """
+    Extract failure types from dataset.
 
     Returns: dict mapping instance_id -> list of failure types
     """
-    with open(filepath, 'r') as f:
-        data = json.load(f)
-
     id_to_failures = {}
 
-    # Handle list format: [{issue_id, failure_type}, ...]
-    if 'classifications' in data and isinstance(data['classifications'], list):
-        for item in data['classifications']:
-            instance_id = str(item.get('issue_id', item.get('id', '')))
-            failure_types = item.get('failure_type', item.get('failure_types', []))
+    for idx, row in df.iterrows():
+        instance_id = str(row['id'])
+        failure_types_str = row.get('annotator_3_failure_types', '')
 
-            # Convert string to list
-            if isinstance(failure_types, str):
-                failure_types = [failure_types]
+        if pd.isna(failure_types_str) or not failure_types_str:
+            continue
 
-            if failure_types and instance_id:
-                id_to_failures[instance_id] = failure_types
+        # Split by comma
+        failure_types = [ft.strip() for ft in str(failure_types_str).split(',')]
+
+        if failure_types:
+            id_to_failures[instance_id] = failure_types
 
     return id_to_failures
 
 
-def analyze_failure_type_success(results_dir, failure_classifications_path):
+def analyze_failure_type_success(results_file, df):
     """
     Analyze success rates by original failure type.
 
+    Args:
+        results_file: Path to jobs_results_diff.jsonl
+        df: DataFrame with annotator_3_failure_types
+
     Returns: dict of failure_type -> {total, successful, unsuccessful, success_rate, ...}
     """
-
-    results_file = os.path.join(results_dir, "jobs_results_diff.jsonl")
 
     # Load job results
     all_jobs = load_jsonl(results_file)
     print(f"Loaded {len(all_jobs)} job results")
 
-    # Load failure classifications
-    id_to_failures = load_failure_classifications(failure_classifications_path)
+    # Extract failure types from dataset
+    id_to_failures = extract_failure_types_from_dataset(df)
     print(f"Loaded failure types for {len(id_to_failures)} instances")
 
     # Initialize stats tracking
@@ -191,53 +211,168 @@ def save_results(stats, output_file):
     print(f"\nDetailed analysis saved to: {output_file}")
 
 
+def analyze_all_models(df, model_configs):
+    """Analyze all models and generate comparison."""
+
+    all_model_stats = {}
+
+    print("\n" + "=" * 90)
+    print("ANALYZING ALL MODELS")
+    print("=" * 90)
+
+    for model_name, results_file in model_configs.items():
+        if not os.path.exists(results_file):
+            print(f"\n⚠️  Skipping {model_name}: Results file not found")
+            continue
+
+        print(f"\n{'=' * 90}")
+        print(f"MODEL: {model_name}")
+        print('=' * 90)
+
+        stats = analyze_failure_type_success(results_file, df)
+        all_model_stats[model_name] = stats
+
+        # Print results for this model
+        print_results(stats)
+
+        # Identify hardest types
+        identify_hardest_types(stats, threshold=20, min_instances=5)
+
+        # Save detailed results
+        output_file = results_file.replace('jobs_results_diff.jsonl', 'failure_type_success_analysis.json')
+        save_results(stats, output_file)
+
+    return all_model_stats
+
+
+def print_comparison_table(all_model_stats):
+    """Print comparison table across all models."""
+
+    print("\n" + "=" * 120)
+    print("COMPARISON TABLE: SUCCESS RATES BY FAILURE TYPE ACROSS MODELS")
+    print("=" * 120)
+
+    # Get all failure types
+    all_failure_types = set()
+    for stats in all_model_stats.values():
+        all_failure_types.update(stats.keys())
+
+    # Sort by average occurrence
+    failure_type_avg = {}
+    for ft in all_failure_types:
+        avg = sum(stats.get(ft, {}).get('total', 0) for stats in all_model_stats.values()) / len(all_model_stats)
+        failure_type_avg[ft] = avg
+
+    sorted_failure_types = sorted(failure_type_avg.items(), key=lambda x: x[1], reverse=True)
+
+    # Print header
+    model_names = list(all_model_stats.keys())
+    header = f"{'Failure Type':<35}"
+    for model in model_names:
+        # Truncate model name if too long
+        model_short = model[:18]
+        header += f" {model_short:>18}"
+    print(header)
+    print("-" * 120)
+
+    # Print data
+    for ft, _ in sorted_failure_types:
+        row = f"{ft:<35}"
+        for model in model_names:
+            stats = all_model_stats[model].get(ft, {})
+            success = stats.get('successful', 0)
+            total = stats.get('total', 0)
+            rate = stats.get('success_rate', 0.0)
+            if total > 0:
+                row += f" {success:>3}/{total:<3} ({rate:>5.1f}%)"
+            else:
+                row += f" {'-':>18}"
+        print(row)
+
+    # Print totals
+    print("-" * 120)
+    total_row = f"{'TOTAL':<35}"
+    for model in model_names:
+        stats = all_model_stats[model]
+        total_success = sum(s['successful'] for s in stats.values())
+        total_occ = sum(s['total'] for s in stats.values())
+        total_rate = (total_success / total_occ * 100) if total_occ > 0 else 0
+        total_row += f" {total_success:>3}/{total_occ:<3} ({total_rate:>5.1f}%)"
+    print(total_row)
+
+
 def main():
     print("=" * 90)
-    print("ANALYZING REPAIR SUCCESS RATES BY ORIGINAL FAILURE TYPE")
+    print("ANALYZING REPAIR SUCCESS RATES BY FAILURE TYPE (ALL MODELS)")
     print("=" * 90)
     print()
 
-    results_dir = "baselines/results/gpt-5-mini_llm"
-    classifications_file = "results/failure_classifications.json"
+    # Dataset path
+    dataset_path = "dataset/lca_dataset_with_final_labels.parquet"
 
-    # Verify files exist
-    if not os.path.exists(classifications_file):
-        print(f"ERROR: Classification file not found: {classifications_file}")
+    # Verify dataset exists
+    if not os.path.exists(dataset_path):
+        print(f"ERROR: Dataset not found: {dataset_path}")
         return
 
-    if not os.path.exists(os.path.join(results_dir, "jobs_results_diff.jsonl")):
-        print(f"ERROR: Results file not found in {results_dir}")
-        return
+    # Load dataset
+    df = load_dataset_with_labels(dataset_path)
 
-    # Run analysis
-    stats = analyze_failure_type_success(results_dir, classifications_file)
+    # Model configurations (all available results)
+    model_configs = {
+        'GPT-5-mini (LLM)': 'baselines/results/gpt-5-mini_llm/jobs_results_diff.jsonl',
+        'GPT-5-mini (BM25)': 'baselines/results/gpt-5-mini_bm25/jobs_results_diff.jsonl',
+        'GPT-4o-mini (LLM)': 'baselines/results/gpt-4o-mini_llm/jobs_results_diff.jsonl',
+        'GPT-4o-mini (BM25)': 'baselines/results/gpt-4o-mini_bm25/jobs_results_diff.jsonl',
+        'DeepSeek-Coder (LLM)': 'baselines/results/deepseek-coder_llm/jobs_results_diff.jsonl',
+        'DeepSeek-Coder (BM25)': 'baselines/results/deepseek-coder_bm25/jobs_results_diff.jsonl',
+        'DeepSeek-Chat (LLM)': 'baselines/results/deepseek-chat_llm/jobs_results_diff.jsonl',
+        'DeepSeek-Chat (BM25)': 'baselines/results/deepseek-chat_bm25/jobs_results_diff.jsonl',
+        'DeepSeek-V4-Flash (LLM)': 'baselines/results/deepseek-v4-flash_llm/jobs_results_diff.jsonl',
+    }
 
-    # Print results
-    print_results(stats)
+    # Analyze all models
+    all_model_stats = analyze_all_models(df, model_configs)
 
-    # Identify hardest types
-    hardest = identify_hardest_types(stats, threshold=20, min_instances=5)
+    # Print comparison table
+    if len(all_model_stats) > 1:
+        print_comparison_table(all_model_stats)
 
-    # Save detailed results
-    output_file = os.path.join(results_dir, "failure_type_success_analysis.json")
-    save_results(stats, output_file)
+    # Save combined summary
+    summary_file = "analysis/all_models_failure_type_comparison.json"
+    with open(summary_file, 'w') as f:
+        json.dump({
+            model: {
+                ft: {
+                    'total': stats['total'],
+                    'successful': stats['successful'],
+                    'unsuccessful': stats['unsuccessful'],
+                    'success_rate': stats['success_rate']
+                }
+                for ft, stats in model_stats.items()
+            }
+            for model, model_stats in all_model_stats.items()
+        }, f, indent=2)
+
+    print(f"\n✓ Combined comparison saved to: {summary_file}")
 
     print("\n" + "=" * 90)
-    print("ALGORITHM SUMMARY")
+    print("ANALYSIS COMPLETE")
     print("=" * 90)
     print("""
 This analysis:
-1. Loaded failure classifications from results/failure_classifications.json
-2. Loaded repair results from jobs_results_diff.jsonl
+1. Loaded dataset with annotator_3_failure_types (final validated labels)
+2. Loaded repair results from all available models
 3. For each failure type:
    - Counted total instances
    - Counted successful vs unsuccessful repairs
    - Calculated success rate
 4. Sorted results by success rate to identify hardest types
-5. Identified failure types with <20% success rate (n >= 5)
+5. Generated comparison across all models
 
 Key findings can help identify:
-- Which CI failure types are hardest for the model to fix
+- Which CI failure types are hardest for models to fix
+- Which models perform best on which failure types
 - Potential areas for model improvement
 - Patterns in unsuccessful repairs
     """)

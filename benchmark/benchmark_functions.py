@@ -893,23 +893,59 @@ def process_datapoint(datapoint, fix_repo_function, config, credentials, skip_up
     # IMPORTANT: Enable GitHub Actions at repository level FIRST
     # GitHub disables Actions on inactive forks - must enable at repo level before workflows
     print(f"[INFO] Enabling GitHub Actions for {repo.name}...")
+    actions_enabled = False
+    actions_error = None
     try:
         actions_url = f"https://api.github.com/repos/{config.benchmark_owner}/{repo.name}/actions/permissions"
-        actions_response = requests.put(
-            actions_url,
-            headers={
-                "Authorization": f"token {credentials['token']}",
-                "Accept": "application/vnd.github+json"
-            },
-            json={"enabled": True, "allowed_actions": "all"},
-            timeout=20
-        )
-        if actions_response.status_code in [200, 204]:
-            print(f"[OK] Actions enabled for {repo.name}")
+        actions_headers = {
+            "Authorization": f"token {credentials['token']}",
+            "Accept": "application/vnd.github+json"
+        }
+        # 1) Check the current state. A 403 here means the token can push but is
+        # not an admin of this repo, so it can never turn Actions on.
+        state_response = requests.get(actions_url, headers=actions_headers, timeout=20)
+        if not state_response.ok:
+            actions_error = f"cannot read Actions settings: HTTP {state_response.status_code}"
+        elif state_response.json().get("enabled") is True:
+            actions_enabled = True
+            print(f"[OK] Actions already enabled for {repo.name}")
         else:
-            print(f"[WARN] Could not enable Actions: HTTP {actions_response.status_code}")
+            # 2) Disabled -> enable it.
+            print(f"[INFO] Actions disabled for {repo.name} - enabling...")
+            actions_response = requests.put(
+                actions_url,
+                headers=actions_headers,
+                json={"enabled": True, "allowed_actions": "all"},
+                timeout=20
+            )
+            if actions_response.status_code not in [200, 204]:
+                actions_error = f"enable failed: HTTP {actions_response.status_code}"
+            else:
+                # 3) A successful PUT is not proof: re-read the live state.
+                verify_response = requests.get(actions_url, headers=actions_headers, timeout=20)
+                if not verify_response.ok:
+                    actions_error = f"verify failed: HTTP {verify_response.status_code}"
+                elif verify_response.json().get("enabled") is not True:
+                    actions_error = "Actions still disabled after enable"
+                else:
+                    actions_enabled = True
+                    print(f"[OK] Actions enabled for {repo.name}")
     except Exception as e:
-        print(f"[WARN] Error enabling Actions: {e}")
+        actions_error = f"error enabling Actions: {e}"
+
+    if not actions_enabled:
+        print(f"[ERROR] Could not enable Actions for {repo.name} ({actions_error}) - skipping push")
+        from datetime import datetime, timezone
+        error_file = os.path.join(config.out_folder, "workflow_enable_failures.jsonl")
+        with open(error_file, "a") as f:
+            f.write(json.dumps({
+                "id": datapoint["id"],
+                "repo_name": repo.name,
+                "reason": "failed_to_enable_repository_actions",
+                "detail": actions_error,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }) + "\n")
+        return None
 
     # IMPORTANT: Enable ALL workflows before pushing, not just the target workflow.
     # GitHub disables ALL workflows on inactive forks, so we need to enable them all

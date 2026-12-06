@@ -1,0 +1,668 @@
+{
+  "GPT-5-mini (LLM)": {
+    "Linting": {
+      "total": 235,
+      "successful": 43,
+      "unsuccessful": 192,
+      "success_rate": 18.29787234042553
+    },
+    "Code Formatting": {
+      "total": 173,
+      "successful": 38,
+      "unsuccessful": 135,
+      "success_rate": 21.965317919075144
+    },
+    "Type Checking": {
+      "total": 183,
+      "successful": 18,
+      "unsuccessful": 165,
+      "success_rate": 9.836065573770492
+    },
+    "Runtime Error": {
+      "total": 185,
+      "successful": 9,
+      "unsuccessful": 176,
+      "success_rate": 4.864864864864865
+    },
+    "Test Failure": {
+      "total": 290,
+      "successful": 24,
+      "unsuccessful": 266,
+      "success_rate": 8.275862068965518
+    },
+    "Dependency Issues": {
+      "total": 182,
+      "successful": 3,
+      "unsuccessful": 179,
+      "success_rate": 1.6483516483516485
+    },
+    "Environment Error": {
+      "total": 24,
+      "successful": 1,
+      "unsuccessful": 23,
+      "success_rate": 4.166666666666666
+    },
+    "Assertion Error": {
+      "total": 127,
+      "successful": 9,
+      "unsuccessful": 118,
+      "success_rate": 7.086614173228346
+    },
+    "Configuration Error": {
+      "total": 58,
+      "successful": 3,
+      "unsuccessful": 55,
+      "success_rate": 5.172413793103448
+    },
+    "Doc/Docstring": {
+      "total": 35,
+      "successful": 0,
+      "unsuccessful": 35,
+      "success_rate": 0.0
+    },
+    "Syntax Error": {
+      "total": 8,
+      "successful": 0,
+      "unsuccessful": 8,
+      "success_rate": 0.0
+    },
+    "Package Install Error": {
+      "total": 37,
+      "successful": 0,
+      "unsuccessful": 37,
+      "success_rate": 0.0
+    }
+  },
+  "GPT-5-mini (BM25)": {
+    "Code Formatting": {
+      "total": 173,
+      "successful": 15,
+      "unsuccessful": 158,
+      "success_rate": 8.670520231213873
+    },
+    "Type Checking": {
+      "total": 183,
+      "successful": 19,
+      "unsuccessful": 164,
+      "success_rate": 10.382513661202186
+    },
+    "Linting": {
+      "total": 235,
+      "successful": 36,
+      "unsuccessful": 199,
+      "success_rate": 15.319148936170212
+    },
+    "Runtime Error": {
+      "total": 185,
+      "successful": 17,
+      "unsuccessful": 168,
+      "success_rate": 9.18918918918919
+    },
+    "Test Failure": {
+      "total": 290,
+      "successful": 23,
+      "unsuccessful": 267,
+      "success_rate": 7.931034482758621
+    },
+    "Assertion Error": {
+      "total": 127,
+      "successful": 4,
+      "unsuccessful": 123,
+      "success_rate": 3.149606299212598
+    },
+    "Dependency Issues": {
+      "total": 182,
+      "successful": 15,
+      "unsuccessful": 167,
+      "success_rate": 8.241758241758241
+    },
+    "Configuration Error": {
+      "total": 58,
+      "successful": 1,
+      "unsuccessful": 57,
+      "success_rate": 1.7241379310344827
+    },
+    "Environment Error": {
+      "total": 24,
+      "successful": 1,
+      "unsuccessful": 23,
+      "success_rate": 4.166666666666666
+    },
+    "Doc/Docstring": {
+      "total": 35,
+      "successful": 0,
+      "unsuccessful": 35,
+      "success_rate": 0.0
+    },
+    "Package Install Error": {
+      "total": 37,
+      "successful": 0,
+      "unsuccessful": 37,
+      "success_rate": 0.0
+    },
+    "Syntax Error": {
+      "total": 8,
+      "successful": 0,
+      "unsuccessful": 8,
+      "success_rate": 0.0
+    }
+  },
+  "GPT-4o-mini (LLM)": {
+    "Code Formatting": {
+      "total": 173,
+      "successful": 14,
+      "unsuccessful": 159,
+      "success_rate": 8.092485549132949
+    },
+    "Type Checking": {
+      "total": 183,
+      "successful": 19,
+      "unsuccessful": 164,
+      "success_rate": 10.382513661202186
+    },
+    "Linting": {
+      "total": 235,
+      "successful": 25,
+      "unsuccessful": 210,
+      "success_rate": 10.638297872340425
+    },
+    "Runtime Error": {
+      "total": 185,
+      "successful": 2,
+      "unsuccessful": 183,
+      "success_rate": 1.0810810810810811
+    },
+    "Test Failure": {
+      "total": 290,
+      "successful": 3,
+      "unsuccessful": 287,
+      "success_rate": 1.0344827586206897
+    },
+    "Dependency Issues": {
+      "total": 182,
+      "successful": 2,
+      "unsuccessful": 180,
+      "success_rate": 1.098901098901099
+    },
+    "Doc/Docstring": {
+      "total": 35,
+      "successful": 0,
+      "unsuccessful": 35,
+      "success_rate": 0.0
+    },
+    "Assertion Error": {
+      "total": 127,
+      "successful": 0,
+      "unsuccessful": 127,
+      "success_rate": 0.0
+    },
+    "Environment Error": {
+      "total": 24,
+      "successful": 0,
+      "unsuccessful": 24,
+      "success_rate": 0.0
+    },
+    "Configuration Error": {
+      "total": 58,
+      "successful": 0,
+      "unsuccessful": 58,
+      "success_rate": 0.0
+    },
+    "Package Install Error": {
+      "total": 37,
+      "successful": 0,
+      "unsuccessful": 37,
+      "success_rate": 0.0
+    },
+    "Syntax Error": {
+      "total": 8,
+      "successful": 0,
+      "unsuccessful": 8,
+      "success_rate": 0.0
+    }
+  },
+  "GPT-4o-mini (BM25)": {
+    "Code Formatting": {
+      "total": 173,
+      "successful": 6,
+      "unsuccessful": 167,
+      "success_rate": 3.4682080924855487
+    },
+    "Linting": {
+      "total": 235,
+      "successful": 8,
+      "unsuccessful": 227,
+      "success_rate": 3.404255319148936
+    },
+    "Type Checking": {
+      "total": 183,
+      "successful": 1,
+      "unsuccessful": 182,
+      "success_rate": 0.546448087431694
+    },
+    "Doc/Docstring": {
+      "total": 35,
+      "successful": 0,
+      "unsuccessful": 35,
+      "success_rate": 0.0
+    },
+    "Runtime Error": {
+      "total": 185,
+      "successful": 0,
+      "unsuccessful": 185,
+      "success_rate": 0.0
+    },
+    "Test Failure": {
+      "total": 290,
+      "successful": 0,
+      "unsuccessful": 290,
+      "success_rate": 0.0
+    },
+    "Assertion Error": {
+      "total": 127,
+      "successful": 0,
+      "unsuccessful": 127,
+      "success_rate": 0.0
+    },
+    "Dependency Issues": {
+      "total": 182,
+      "successful": 0,
+      "unsuccessful": 182,
+      "success_rate": 0.0
+    },
+    "Environment Error": {
+      "total": 24,
+      "successful": 0,
+      "unsuccessful": 24,
+      "success_rate": 0.0
+    },
+    "Configuration Error": {
+      "total": 58,
+      "successful": 0,
+      "unsuccessful": 58,
+      "success_rate": 0.0
+    },
+    "Package Install Error": {
+      "total": 37,
+      "successful": 0,
+      "unsuccessful": 37,
+      "success_rate": 0.0
+    },
+    "Syntax Error": {
+      "total": 8,
+      "successful": 0,
+      "unsuccessful": 8,
+      "success_rate": 0.0
+    }
+  },
+  "DeepSeek-Coder (LLM)": {
+    "Code Formatting": {
+      "total": 173,
+      "successful": 34,
+      "unsuccessful": 139,
+      "success_rate": 19.653179190751445
+    },
+    "Linting": {
+      "total": 235,
+      "successful": 53,
+      "unsuccessful": 182,
+      "success_rate": 22.5531914893617
+    },
+    "Type Checking": {
+      "total": 183,
+      "successful": 31,
+      "unsuccessful": 152,
+      "success_rate": 16.939890710382514
+    },
+    "Runtime Error": {
+      "total": 185,
+      "successful": 17,
+      "unsuccessful": 168,
+      "success_rate": 9.18918918918919
+    },
+    "Test Failure": {
+      "total": 290,
+      "successful": 23,
+      "unsuccessful": 267,
+      "success_rate": 7.931034482758621
+    },
+    "Assertion Error": {
+      "total": 127,
+      "successful": 6,
+      "unsuccessful": 121,
+      "success_rate": 4.724409448818897
+    },
+    "Dependency Issues": {
+      "total": 182,
+      "successful": 13,
+      "unsuccessful": 169,
+      "success_rate": 7.142857142857142
+    },
+    "Syntax Error": {
+      "total": 8,
+      "successful": 2,
+      "unsuccessful": 6,
+      "success_rate": 25.0
+    },
+    "Package Install Error": {
+      "total": 37,
+      "successful": 1,
+      "unsuccessful": 36,
+      "success_rate": 2.7027027027027026
+    },
+    "Environment Error": {
+      "total": 24,
+      "successful": 1,
+      "unsuccessful": 23,
+      "success_rate": 4.166666666666666
+    },
+    "Doc/Docstring": {
+      "total": 35,
+      "successful": 0,
+      "unsuccessful": 35,
+      "success_rate": 0.0
+    },
+    "Configuration Error": {
+      "total": 58,
+      "successful": 0,
+      "unsuccessful": 58,
+      "success_rate": 0.0
+    }
+  },
+  "DeepSeek-Coder (BM25)": {
+    "Code Formatting": {
+      "total": 173,
+      "successful": 17,
+      "unsuccessful": 156,
+      "success_rate": 9.826589595375722
+    },
+    "Runtime Error": {
+      "total": 185,
+      "successful": 15,
+      "unsuccessful": 170,
+      "success_rate": 8.108108108108109
+    },
+    "Test Failure": {
+      "total": 290,
+      "successful": 17,
+      "unsuccessful": 273,
+      "success_rate": 5.862068965517241
+    },
+    "Linting": {
+      "total": 235,
+      "successful": 28,
+      "unsuccessful": 207,
+      "success_rate": 11.914893617021278
+    },
+    "Assertion Error": {
+      "total": 127,
+      "successful": 2,
+      "unsuccessful": 125,
+      "success_rate": 1.574803149606299
+    },
+    "Dependency Issues": {
+      "total": 182,
+      "successful": 9,
+      "unsuccessful": 173,
+      "success_rate": 4.945054945054945
+    },
+    "Type Checking": {
+      "total": 183,
+      "successful": 10,
+      "unsuccessful": 173,
+      "success_rate": 5.46448087431694
+    },
+    "Environment Error": {
+      "total": 24,
+      "successful": 1,
+      "unsuccessful": 23,
+      "success_rate": 4.166666666666666
+    },
+    "Doc/Docstring": {
+      "total": 35,
+      "successful": 0,
+      "unsuccessful": 35,
+      "success_rate": 0.0
+    },
+    "Configuration Error": {
+      "total": 58,
+      "successful": 0,
+      "unsuccessful": 58,
+      "success_rate": 0.0
+    },
+    "Package Install Error": {
+      "total": 37,
+      "successful": 0,
+      "unsuccessful": 37,
+      "success_rate": 0.0
+    },
+    "Syntax Error": {
+      "total": 8,
+      "successful": 0,
+      "unsuccessful": 8,
+      "success_rate": 0.0
+    }
+  },
+  "DeepSeek-Chat (LLM)": {
+    "Code Formatting": {
+      "total": 172,
+      "successful": 31,
+      "unsuccessful": 141,
+      "success_rate": 18.023255813953487
+    },
+    "Runtime Error": {
+      "total": 185,
+      "successful": 12,
+      "unsuccessful": 173,
+      "success_rate": 6.486486486486487
+    },
+    "Test Failure": {
+      "total": 290,
+      "successful": 21,
+      "unsuccessful": 269,
+      "success_rate": 7.241379310344828
+    },
+    "Linting": {
+      "total": 235,
+      "successful": 39,
+      "unsuccessful": 196,
+      "success_rate": 16.595744680851062
+    },
+    "Type Checking": {
+      "total": 183,
+      "successful": 15,
+      "unsuccessful": 168,
+      "success_rate": 8.19672131147541
+    },
+    "Dependency Issues": {
+      "total": 182,
+      "successful": 7,
+      "unsuccessful": 175,
+      "success_rate": 3.8461538461538463
+    },
+    "Syntax Error": {
+      "total": 8,
+      "successful": 2,
+      "unsuccessful": 6,
+      "success_rate": 25.0
+    },
+    "Assertion Error": {
+      "total": 127,
+      "successful": 7,
+      "unsuccessful": 120,
+      "success_rate": 5.511811023622047
+    },
+    "Package Install Error": {
+      "total": 37,
+      "successful": 1,
+      "unsuccessful": 36,
+      "success_rate": 2.7027027027027026
+    },
+    "Environment Error": {
+      "total": 24,
+      "successful": 1,
+      "unsuccessful": 23,
+      "success_rate": 4.166666666666666
+    },
+    "Doc/Docstring": {
+      "total": 35,
+      "successful": 0,
+      "unsuccessful": 35,
+      "success_rate": 0.0
+    },
+    "Configuration Error": {
+      "total": 58,
+      "successful": 0,
+      "unsuccessful": 58,
+      "success_rate": 0.0
+    }
+  },
+  "DeepSeek-Chat (BM25)": {
+    "Code Formatting": {
+      "total": 173,
+      "successful": 19,
+      "unsuccessful": 154,
+      "success_rate": 10.982658959537572
+    },
+    "Linting": {
+      "total": 235,
+      "successful": 29,
+      "unsuccessful": 206,
+      "success_rate": 12.340425531914894
+    },
+    "Dependency Issues": {
+      "total": 182,
+      "successful": 12,
+      "unsuccessful": 170,
+      "success_rate": 6.593406593406594
+    },
+    "Runtime Error": {
+      "total": 184,
+      "successful": 13,
+      "unsuccessful": 171,
+      "success_rate": 7.065217391304348
+    },
+    "Test Failure": {
+      "total": 289,
+      "successful": 13,
+      "unsuccessful": 276,
+      "success_rate": 4.498269896193772
+    },
+    "Type Checking": {
+      "total": 183,
+      "successful": 14,
+      "unsuccessful": 169,
+      "success_rate": 7.650273224043716
+    },
+    "Assertion Error": {
+      "total": 127,
+      "successful": 2,
+      "unsuccessful": 125,
+      "success_rate": 1.574803149606299
+    },
+    "Doc/Docstring": {
+      "total": 35,
+      "successful": 0,
+      "unsuccessful": 35,
+      "success_rate": 0.0
+    },
+    "Environment Error": {
+      "total": 24,
+      "successful": 0,
+      "unsuccessful": 24,
+      "success_rate": 0.0
+    },
+    "Configuration Error": {
+      "total": 58,
+      "successful": 0,
+      "unsuccessful": 58,
+      "success_rate": 0.0
+    },
+    "Package Install Error": {
+      "total": 37,
+      "successful": 0,
+      "unsuccessful": 37,
+      "success_rate": 0.0
+    },
+    "Syntax Error": {
+      "total": 8,
+      "successful": 0,
+      "unsuccessful": 8,
+      "success_rate": 0.0
+    }
+  },
+  "DeepSeek-V4-Flash (LLM)": {
+    "Code Formatting": {
+      "total": 173,
+      "successful": 13,
+      "unsuccessful": 160,
+      "success_rate": 7.514450867052023
+    },
+    "Linting": {
+      "total": 235,
+      "successful": 34,
+      "unsuccessful": 201,
+      "success_rate": 14.468085106382977
+    },
+    "Runtime Error": {
+      "total": 185,
+      "successful": 7,
+      "unsuccessful": 178,
+      "success_rate": 3.783783783783784
+    },
+    "Test Failure": {
+      "total": 290,
+      "successful": 9,
+      "unsuccessful": 281,
+      "success_rate": 3.103448275862069
+    },
+    "Type Checking": {
+      "total": 183,
+      "successful": 8,
+      "unsuccessful": 175,
+      "success_rate": 4.371584699453552
+    },
+    "Assertion Error": {
+      "total": 127,
+      "successful": 2,
+      "unsuccessful": 125,
+      "success_rate": 1.574803149606299
+    },
+    "Syntax Error": {
+      "total": 8,
+      "successful": 2,
+      "unsuccessful": 6,
+      "success_rate": 25.0
+    },
+    "Dependency Issues": {
+      "total": 182,
+      "successful": 1,
+      "unsuccessful": 181,
+      "success_rate": 0.5494505494505495
+    },
+    "Package Install Error": {
+      "total": 37,
+      "successful": 1,
+      "unsuccessful": 36,
+      "success_rate": 2.7027027027027026
+    },
+    "Doc/Docstring": {
+      "total": 35,
+      "successful": 0,
+      "unsuccessful": 35,
+      "success_rate": 0.0
+    },
+    "Environment Error": {
+      "total": 24,
+      "successful": 0,
+      "unsuccessful": 24,
+      "success_rate": 0.0
+    },
+    "Configuration Error": {
+      "total": 58,
+      "successful": 0,
+      "unsuccessful": 58,
+      "success_rate": 0.0
+    }
+  }
+}

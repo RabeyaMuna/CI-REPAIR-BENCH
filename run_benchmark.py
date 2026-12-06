@@ -145,9 +145,9 @@ if args.resume:
         print(f"[RESUME] No existing results file found ({jobs_file}). Running all {len(selected_ids)} instances.")
 
 
-selected_ids = all_ids[0:100]
 
 
+# selected_ids = ["16", "17", "18", "19", "20", "35", "213", "297"]
 # selected_ids = [
 #   "63",
 #   "37",
