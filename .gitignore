@@ -1,26 +1,57 @@
-config.yaml
-repo/
-dataset/
-venv/
+# Secrets and local config
 .env
-baselines/exceptions
-baselines/repo_cloned
-baselines/baselines/repo_cloned
-baselines/.venv/
-generated_patches_list/
-baselines/replaced_script/
-stored_results/
-baselines/changed_files
-baselines/results/
-results/chunk_tracking/
-.DS_Store
-evaluation_plot/
-evaluation/results/
+config.yaml
+
+# Python
 __pycache__/
+*.pyc
+*.pyo
+.python-version
+
+# Virtual environments
+venv/
+.venv/
+baselines/.venv/
+
+# OS
+.DS_Store
+
+# IDE / Claude
+.claude/
+
+# Runtime output
+repo/
+results/
+dataset/
+stored_results/
+evaluation_plot/
+
+# Baseline runtime artifacts
+baselines/exceptions/
+baselines/repo_cloned/
+baselines/baselines/
+baselines/changed_files/
+baselines/results/
+baselines/replaced_script/
+
+# Internal — not needed by reviewers
+analysis/
+annotation/
+dataset_overview/
+docs/
+evaluation/
+generated_patches_list/
+maintenance/
+variance_study/
+
+# Data management runtime output
 data_managment/results/
-.claude
-results
-tests
-dataset_overview
-baselines/baselines/exceptions
-annotation
+
+# Misc internal files
+PROJECT_STRUCTURE.md
+.env.example
+RUN_VARIANCE_STUDY.sh
+generate_timing_report.py
+fix_all_blocked_repos.sh
+poetry.lock
+tests/
