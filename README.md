@@ -10,6 +10,7 @@ A benchmark for evaluating automated repair of failing CI builds under real GitH
 - [Configuration](#configuration)
 - [One-Time Setup: Fork Repositories](#one-time-setup-fork-repositories)
 - [Running the Benchmark](#running-the-benchmark)
+- [Validating Ground Truth](#validating-ground-truth)
 - [Rechecking CI Outcomes](#rechecking-ci-outcomes)
 - [Evaluation and Analysis](#evaluation-and-analysis)
 - [Running Baselines](#running-baselines)
@@ -156,6 +157,7 @@ python run_benchmark.py
 | Flag | Description |
 |------|-------------|
 | `--ground-truth` | Replay the original fix (sha_fail → sha_success). Do **not** use for model predictions. |
+| `--validate-ground-truth` | Push the `sha_success` commit and trigger CI to verify the ground truth is correct. See [Validating Ground Truth](#validating-ground-truth). |
 | `--ids ID1,ID2,...` | Run only specific dataset instance IDs (comma-separated). |
 | `--resume` | Skip instances that already have results in `results/jobs_ids_*.jsonl`. |
 | `--resume-missing` | *(ground-truth only)* Append only missing IDs to the push manifest. |
@@ -185,6 +187,32 @@ Your model should output a file at `results/preds.json` in this format:
 ```
 
 Then run the benchmark without `--ground-truth` to push your patches and trigger CI.
+
+---
+
+## Validating Ground Truth
+
+The ground truth in the dataset assumes that `sha_success` actually passes CI. This mode verifies that assumption by pushing the `sha_success` commit directly and checking if CI passes.
+
+```bash
+# Validate all instances
+python run_benchmark.py --validate-ground-truth
+
+# Validate specific instances
+python run_benchmark.py --validate-ground-truth --ids 1,2,3
+
+# Resume a partial validation run
+python run_benchmark.py --validate-ground-truth --resume
+```
+
+Results are written to `results/jobs_results_validate_ground_truth.jsonl`. Each entry has a `conclusion` field:
+
+| Conclusion | Meaning |
+|------------|---------|
+| `success` | Ground truth confirmed — `sha_success` passes CI |
+| `failure` | Ground truth is unreliable — `sha_success` does not pass CI |
+
+Instances where `sha_success` fails CI are noisy labels. You can use this data to filter the dataset to only validated instances for more reliable evaluation.
 
 ---
 

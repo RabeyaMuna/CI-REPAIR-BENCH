@@ -930,6 +930,32 @@ def process_datapoint(datapoint, fix_repo_function, config, credentials, skip_up
                 else:
                     actions_enabled = True
                     print(f"[OK] Actions enabled for {repo.name}")
+
+        if actions_enabled:
+            # Set workflow permissions to read/write (required for some workflows)
+            workflow_perm_url = f"https://api.github.com/repos/{config.benchmark_owner}/{repo.name}/actions/permissions/workflow"
+            try:
+                requests.put(
+                    workflow_perm_url,
+                    headers=actions_headers,
+                    json={"default_workflow_permissions": "write", "can_approve_pull_request_reviews": False},
+                    timeout=20,
+                )
+            except Exception:
+                pass
+
+            # Allow all third-party actions (some workflows use them)
+            selected_actions_url = f"https://api.github.com/repos/{config.benchmark_owner}/{repo.name}/actions/permissions/selected-actions"
+            try:
+                requests.put(
+                    selected_actions_url,
+                    headers=actions_headers,
+                    json={"github_owned_allowed": True, "verified_allowed": True, "patterns_allowed": ["*"]},
+                    timeout=20,
+                )
+            except Exception:
+                pass
+
     except Exception as e:
         actions_error = f"error enabling Actions: {e}"
 
@@ -1493,3 +1519,39 @@ def fix_apply_ground_truth_patch(datapoint, repo_path, repo, out_folder):
         out_folder,
         normalize_ground_truth=True,
     )
+
+
+def fix_validate_ground_truth(datapoint, repo_path, repo, out_folder):
+    """Reset the repo to sha_success to validate that the ground truth commit passes CI.
+
+    Instead of applying a diff, this checks out the entire sha_success state.
+    If CI passes, the ground truth (sha_fail -> sha_success) is confirmed valid.
+    If CI fails, the ground truth for this instance is unreliable.
+    """
+    sha_success = datapoint.get("sha_success", "")
+    sha_fail = datapoint.get("sha_fail", "")
+    current_id = datapoint["id"]
+
+    if not sha_success:
+        print(f"[SKIP] ID {current_id}: no sha_success in dataset")
+        return None
+
+    print(f"[VALIDATE] ID {current_id}: resetting to sha_success {sha_success[:12]}")
+
+    try:
+        repo.git.fetch("origin", sha_success)
+    except Exception:
+        try:
+            repo.git.fetch("upstream", sha_success)
+        except Exception as e:
+            print(f"[ERROR] ID {current_id}: could not fetch sha_success {sha_success[:12]}: {e}")
+            return None
+
+    try:
+        repo.git.reset("--hard", sha_success)
+        repo.git.clean("-fdx")
+        print(f"[VALIDATE] ID {current_id}: repo now at sha_success {sha_success[:12]}")
+        return True
+    except Exception as e:
+        print(f"[ERROR] ID {current_id}: could not reset to sha_success: {e}")
+        return None

@@ -160,10 +160,14 @@ class CIFixBenchmark:
         jobs_success_file_path = os.path.join(
         self.config.out_folder, f"jobs_success_{self.model_name}.jsonl"
        )
-        
+        jobs_timing_file_path = os.path.join(
+            self.config.out_folder, f"jobs_timing_{self.model_name}.jsonl"
+        )
+
         result_mode = "a" if append_results else "w"
         result_file = open(jobs_results_file_path, result_mode)
         success_file = open(jobs_success_file_path, result_mode)
+        timing_file = open(jobs_timing_file_path, result_mode)
 
         # Load job IDs
         if job_ids_file is not None:
@@ -245,7 +249,26 @@ class CIFixBenchmark:
                 else:
                     job_id["url"] = job_url
                     job_id["conclusion"] = conclusion
-                    job_id["timing"] = timing_metrics
+
+                    # Save full timing details to separate file
+                    if timing_metrics:
+                        timing_record = {
+                            "id": job_id.get("id"),
+                            "repo_name": job_id.get("repo_name"),
+                            "conclusion": conclusion,
+                            "timing": timing_metrics,
+                        }
+                        json.dump(timing_record, timing_file)
+                        timing_file.write("\n")
+                        timing_file.flush()
+
+                        # Keep only summary timing in results
+                        job_id["timing"] = {
+                            "execution_time_seconds": timing_metrics.get("execution_time_seconds"),
+                            "queue_delay_seconds": timing_metrics.get("queue_delay_seconds"),
+                            "num_jobs": timing_metrics.get("num_jobs"),
+                        }
+
                     jobs_results.append(job_id)
                     json.dump(job_id, result_file)
                     result_file.write("\n")
@@ -274,6 +297,7 @@ class CIFixBenchmark:
 
         result_file.close()
         success_file.close()
+        timing_file.close()
 
         print("\nFinal summary:")
         print(f"Completed: {len(jobs_results)}")
